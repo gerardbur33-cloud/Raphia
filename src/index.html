@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'none'; font-src 'self' data:; object-src 'none'; base-uri 'none';">
+    <title>OpenRaphia — Assistant IA</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main id="desktop-app">
+      <header class="titlebar">
+        <div class="brand-mark"><span class="mini-orb"></span><span>OPEN<span class="brand-light">RAPHIA</span></span></div>
+        <div class="window-actions">
+          <button id="settings-open" class="icon-button" aria-label="Paramètres" title="Paramètres">⚙</button>
+          <button id="minimize" class="icon-button" aria-label="Réduire dans le widget" title="Réduire dans le widget">−</button>
+          <button id="quit" class="icon-button close-button" aria-label="Réduire dans le widget" title="Réduire dans le widget">×</button>
+        </div>
+      </header>
+      <section class="app-layout">
+        <aside class="rail">
+          <div class="rail-icon active">◉</div>
+          <div class="rail-icon">⌘</div>
+          <div class="rail-bottom"><span class="online-dot"></span></div>
+        </aside>
+        <section class="workspace">
+          <div class="hero">
+            <div class="eyebrow"><span class="pulse-dot"></span> ASSISTANT PERSONNEL · MODÈLE LOCAL</div>
+            <h1>Bonjour, <span>que puis-je faire ?</span></h1>
+            <p>Un assistant pour réfléchir avec toi et agir sur ton ordinateur, sous ton contrôle.</p>
+            <div class="orb-stage"><div class="orb"><div class="orb-gloss"></div><div class="orb-wave"></div><div class="orb-glow"></div></div></div>
+            <div class="status-line"><span id="status-dot" class="status-dot"></span><span id="status-text">Prêt à discuter</span></div>
+          </div>
+          <div id="chat" class="chat" aria-live="polite"></div>
+          <div id="approval" class="approval hidden">
+            <div class="approval-top"><span class="approval-icon">⚡</span><span>Action en attente</span><span class="approval-tag">TON ACCORD REQUIS</span></div>
+            <p id="approval-description"></p>
+            <div class="approval-buttons"><button id="reject-action" class="button secondary">Refuser</button><button id="approve-action" class="button primary">Autoriser cette action</button></div>
+          </div>
+          <div class="composer-wrap">
+            <div class="composer">
+              <textarea id="message" rows="1" placeholder="Écris à OpenRaphia… (Entrée pour envoyer)" maxlength="4000"></textarea>
+              <button id="send" class="send-button" aria-label="Envoyer">↑</button>
+            </div>
+            <div class="composer-foot"><span>Les actions sur ton ordinateur demandent toujours ton accord.</span><button id="settings-shortcut">Configurer l'IA</button></div>
+          </div>
+        </section>
+        <aside class="side-panel">
+          <div class="panel-label">ESPACE PERSONNEL</div>
+          <div class="profile-card"><div class="profile-orb"><div class="profile-wave"></div></div><div><strong>OpenRaphia</strong><small>Assistant de bureau</small></div><span class="green-dot"></span></div>
+          <div class="panel-label access-label">ACCÈS ORDINATEUR</div>
+          <div class="access-card">
+            <div class="access-head"><span class="access-symbol">⌘</span><span id="access-state">Désactivé</span></div>
+            <p>Autorise l'agent à voir l'écran et proposer des clics ou du texte. Chaque action attend ton approbation.</p>
+            <label class="switch"><input id="computer-access" type="checkbox"><span class="slider"></span></label>
+          </div>
+          <div class="privacy-note"><span>◈</span><div><strong>Contrôle et confidentialité</strong><p>Les captures approuvées sont transmises uniquement à Ollama sur cet ordinateur.</p></div></div>
+          <div class="side-footer"><span class="online-dot"></span><span id="model-status">OLLAMA · VÉRIFICATION…</span></div>
+        </aside>
+      </section>
+    </main>
+    <section id="widget-app" class="widget-app hidden">
+      <button id="widget-orb" class="widget-orb" aria-label="Ouvrir le chat OpenRaphia">
+        <span class="widget-sphere"><span class="widget-shine"></span><span class="widget-ribbon"></span></span>
+      </button>
+      <section id="widget-chat" class="widget-chat hidden">
+        <header class="widget-header"><span class="widget-title"><span class="online-dot"></span> OpenRaphia</span><button id="widget-collapse" aria-label="Réduire le widget">−</button></header>
+        <div id="widget-messages" class="widget-messages"></div>
+        <div id="widget-approval" class="widget-approval hidden"><p id="widget-approval-description"></p><div><button id="widget-reject" class="button secondary">Refuser</button><button id="widget-approve" class="button primary">Autoriser</button></div></div>
+        <div class="widget-input"><textarea id="widget-message" rows="1" placeholder="Parler à OpenRaphia…" maxlength="4000"></textarea><button id="widget-send" class="send-button" aria-label="Envoyer">↑</button></div>
+        <button id="widget-open-app" class="widget-open-app">Ouvrir l'application complète ↗</button>
+      </section>
+    </section>
+    <dialog id="settings-dialog" class="settings-dialog">
+      <form id="settings-form" method="dialog">
+        <div class="dialog-heading"><div><div class="eyebrow">CONFIGURATION</div><h2>Relier ton assistant IA</h2></div><button id="settings-close" type="button" class="icon-button">×</button></div>
+        <p class="settings-intro">OpenRaphia communique uniquement avec Ollama sur cet ordinateur. Les messages et les captures restent en local.</p>
+        <label for="endpoint">Adresse locale d'Ollama</label><input id="endpoint" type="url" required>
+        <label for="model">Modèle installé dans Ollama</label><input id="model" type="text" required maxlength="120">
+        <div class="endpoint-warning">Par défaut : <code>qwen3-vl:4b</code>. Installe Ollama puis lance <code>ollama pull qwen3-vl:4b</code> dans un terminal.</div>
+        <div id="settings-error" class="settings-error hidden"></div>
+        <div class="dialog-actions"><button id="settings-cancel" type="button" class="button secondary">Annuler</button><button type="submit" class="button primary">Enregistrer</button></div>
+      </form>
+    </dialog>
+    <div id="toast" class="toast hidden" role="status"></div>
+    <script src="./renderer.js"></script>
+  </body>
+</html>

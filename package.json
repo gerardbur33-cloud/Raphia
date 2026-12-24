@@ -1,0 +1,18 @@
+{
+  "name": "openraphia",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Assistant IA de bureau avec widget flottant et contrôle explicite de l'ordinateur",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js && node --check src/agent.js && node --check src/local-endpoint.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@nut-tree-fork/libnut": "4.2.6"
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}
