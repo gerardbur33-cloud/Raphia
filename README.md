@@ -7,7 +7,7 @@ Assistant de bureau Electron multiplateforme, avec une interface sombre et futur
 Prérequis : Node.js 22.12 ou plus récent, npm et [Ollama](https://ollama.com/download) installé et lancé.
 
 ```sh
-ollama pull qwen3-vl:4b
+ollama pull qwen3:1.7b
 npm install
 npm start
 ```
