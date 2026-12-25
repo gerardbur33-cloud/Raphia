@@ -33,6 +33,56 @@ test("sends chat directly to the configured local model without credentials", as
   }
 });
 
+test("sends API mode requests to HTTPS-compatible endpoints with a memory-only bearer key", async () => {
+  const originalFetch = global.fetch;
+  let request;
+  global.fetch = async (url, options) => {
+    request = { url: String(url), options, body: JSON.parse(options.body) };
+    return {
+      ok: true,
+      json: async () => ({ choices: [{ message: { role: "assistant", content: "Réponse API" } }] })
+    };
+  };
+  try {
+    const agent = new AgentSession({
+      getSettings: () => ({
+        provider: "api",
+        endpoint: "https://api.example.test/v1",
+        model: "example-chat",
+        apiKey: "secret-for-this-process"
+      }),
+      isComputerAccessEnabled: () => false,
+      captureScreen: async () => { throw new Error("La capture ne doit pas être appelée."); },
+      emit: () => {}
+    });
+    await agent.send("Bonjour");
+    assert.equal(request.url, "https://api.example.test/v1/chat/completions");
+    assert.equal(request.options.headers.Authorization, "Bearer secret-for-this-process");
+    assert.equal(request.body.model, "example-chat");
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("resets prior conversation context when changing providers", () => {
+  const agent = new AgentSession({
+    getSettings: () => ({ endpoint: "http://127.0.0.1:11434/v1", model: "qwen3:1.7b" }),
+    isComputerAccessEnabled: () => false,
+    captureScreen: async () => ({}),
+    emit: () => {}
+  });
+  agent.messages.push({ role: "user", content: "local-only chat" });
+  agent.actionsThisTurn = 3;
+  agent.lastScreenSize = { width: 1280, height: 800 };
+
+  agent.resetConversation();
+
+  assert.equal(agent.messages.length, 1);
+  assert.equal(agent.messages[0].role, "system");
+  assert.equal(agent.actionsThisTurn, 0);
+  assert.equal(agent.lastScreenSize, null);
+});
+
 test("computer tools are only proposed for explicit approval", async () => {
   const originalFetch = global.fetch;
   const emitted = [];

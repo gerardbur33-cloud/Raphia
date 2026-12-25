@@ -13,6 +13,7 @@ const {
 const { AgentSession } = require("./agent");
 const { validateLocalEndpoint } = require("./local-endpoint");
 const { getOllamaStatus, listOllamaModels } = require("./ollama-status");
+const { validateApiEndpoint, validateProviderConfig } = require("./provider-config");
 const { getWidgetBounds } = require("./widget-layout");
 
 let mainWindow;
@@ -20,7 +21,10 @@ let widgetWindow;
 let widgetExpanded = false;
 let computerAccess = false;
 let chatHistory = [];
+let apiKey = "";
+let apiKeyEndpoint = "";
 let settings = {
+  provider: "local",
   endpoint: "http://127.0.0.1:11434/v1",
   model: "qwen3:1.7b",
   wakeWordEnabled: false
@@ -33,7 +37,10 @@ function readSettings() {
   try {
     const saved = JSON.parse(fs.readFileSync(settingsPath(), "utf8"));
     settings = {
-      endpoint: validateLocalEndpoint(typeof saved.endpoint === "string" ? saved.endpoint : settings.endpoint),
+      provider: saved.provider === "api" ? "api" : "local",
+      endpoint: saved.provider === "api"
+        ? validateApiEndpoint(typeof saved.endpoint === "string" ? saved.endpoint : "https://api.openai.com/v1")
+        : validateLocalEndpoint(typeof saved.endpoint === "string" ? saved.endpoint : settings.endpoint),
       model: typeof saved.model === "string" ? saved.model : settings.model,
       wakeWordEnabled: saved.wakeWordEnabled === true
     };
@@ -174,12 +181,22 @@ async function captureScreen() {
 function registerIpc() {
   ipcMain.handle("chat:get-history", () => chatHistory);
   ipcMain.handle("settings:get", () => ({
+    provider: settings.provider,
     endpoint: settings.endpoint,
     model: settings.model,
+    apiKeyAvailable: settings.provider === "api" && apiKeyEndpoint === settings.endpoint && Boolean(apiKey),
     computerAccess,
     wakeWordEnabled: settings.wakeWordEnabled
   }));
   ipcMain.handle("settings:check-model", async () => {
+    if (settings.provider === "api") {
+      return {
+        state: "api-configured",
+        title: "API sélectionnée",
+        nextStep: "La connexion sera vérifiée lors du premier message.",
+        model: settings.model
+      };
+    }
     return getOllamaStatus(settings.endpoint, settings.model);
   });
   ipcMain.handle("settings:list-models", (_event, endpoint) => {
@@ -189,14 +206,35 @@ function registerIpc() {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
       throw new Error("Les paramètres transmis sont invalides.");
     }
-    const endpoint = validateLocalEndpoint(String(value.endpoint || ""));
-    const model = String(value.model || "").trim();
-    if (!model || model.length > 120) throw new Error("Indique un nom de modèle valide.");
-    settings = { ...settings, endpoint, model };
+    const config = validateProviderConfig(value);
+    if (config.provider === "api" && value.apiConsent !== true) {
+      throw new Error("Confirme explicitement l'envoi des demandes au fournisseur API.");
+    }
+    if (typeof value.clearApiKey !== "boolean") {
+      throw new Error("Le réglage de la clé API est invalide.");
+    }
+    if (agent.busy || agent.pending) {
+      throw new Error("Termine ou refuse l'action en attente avant de changer de fournisseur.");
+    }
+    if (config.apiKey) {
+      apiKey = config.apiKey;
+      apiKeyEndpoint = config.endpoint;
+    } else if (value.clearApiKey || config.provider !== "api" ||
+        (apiKeyEndpoint && apiKeyEndpoint !== config.endpoint)) {
+      apiKey = "";
+      apiKeyEndpoint = "";
+    }
+    const providerChanged = settings.provider !== config.provider || settings.endpoint !== config.endpoint;
+    if (providerChanged) {
+      agent.resetConversation();
+      chatHistory = [];
+      sendToWindows("chat:reset");
+    }
+    settings = { ...settings, provider: config.provider, endpoint: config.endpoint, model: config.model };
     fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
     fs.writeFileSync(settingsPath(), JSON.stringify(settings), { mode: 0o600 });
-    sendToWindows("settings:saved", { model });
-    return { endpoint, model };
+    sendToWindows("settings:saved", { provider: settings.provider, model: settings.model });
+    return { provider: settings.provider, endpoint: config.endpoint, model: config.model };
   });
   ipcMain.handle("computer:set-access", (_event, enabled) => {
     if (typeof enabled !== "boolean") throw new Error("Le réglage d'accès ordinateur doit être un booléen.");
@@ -265,7 +303,10 @@ app.whenReady().then(() => {
     callback(permission === "media" && localApp && audioOnly);
   });
   agent = new AgentSession({
-    getSettings: () => ({ ...settings }),
+    getSettings: () => ({
+      ...settings,
+      apiKey: settings.provider === "api" && apiKeyEndpoint === settings.endpoint ? apiKey : ""
+    }),
     isComputerAccessEnabled: () => computerAccess,
     captureScreen,
     emit: (channel, payload) => {

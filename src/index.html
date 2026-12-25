@@ -94,14 +94,28 @@
     </section>
     <dialog id="settings-dialog" class="settings-dialog">
       <form id="settings-form" method="dialog">
-        <div class="dialog-heading">        <div><div class="eyebrow">CONFIGURATION</div><h2>Configurer le modèle local</h2></div><button id="settings-close" type="button" class="icon-button">×</button></div>
-        <p class="settings-intro">OpenRaphia communique uniquement avec Ollama sur cet ordinateur. Les messages, captures approuvées et commandes vocales restent en local.</p>
-        <label for="endpoint">Adresse locale d'Ollama</label><input id="endpoint" type="url" required>
-        <label for="model">Modèle Ollama <span>choisis-en un ou saisis son nom</span></label>
-        <div class="model-picker"><select id="model-list" aria-label="Modèles détectés"><option value="">Modèles locaux détectés…</option></select><button id="model-refresh" type="button" class="button secondary">Actualiser</button></div>
-        <input id="model" type="text" required maxlength="120" aria-label="Nom du modèle Ollama" placeholder="qwen3:1.7b">
+        <div class="dialog-heading"><div><div class="eyebrow">CONFIGURATION</div><h2>Choisir le fournisseur IA</h2></div><button id="settings-close" type="button" class="icon-button" aria-label="Fermer">×</button></div>
+        <p class="settings-intro">Choisis Ollama sur cet ordinateur ou un service API compatible OpenAI.</p>
+        <label for="provider">Fournisseur</label>
+        <select id="provider" class="settings-select">
+          <option value="local">Modèle local · Ollama</option>
+          <option value="api">API compatible OpenAI</option>
+        </select>
+        <label for="endpoint" id="endpoint-label">Adresse locale d'Ollama</label><input id="endpoint" type="url" required>
+        <div id="api-key-section" class="hidden">
+          <label for="api-key">Clé API <span>facultative selon le service · gardée en mémoire seulement</span></label>
+          <input id="api-key" type="password" maxlength="4096" autocomplete="off" placeholder="Colle ta clé API; elle ne sera pas enregistrée sur disque">
+          <label id="clear-api-key-label" class="consent-label hidden"><input id="clear-api-key" type="checkbox"> Effacer la clé API gardée en mémoire</label>
+        </div>
+        <label for="model">Nom du modèle <span>choisis-en un ou saisis-le</span></label>
+        <div id="local-model-picker" class="model-picker"><select id="model-list" aria-label="Modèles détectés"><option value="">Modèles locaux détectés…</option></select><button id="model-refresh" type="button" class="button secondary">Actualiser</button></div>
+        <input id="model" type="text" required maxlength="120" aria-label="Nom du modèle" placeholder="qwen3:1.7b">
         <div id="model-list-status" class="model-list-status" role="status">Le modèle reste modifiable manuellement.</div>
-        <div class="endpoint-warning">Par défaut : <code>qwen3:1.7b</code>. Si nécessaire, installe-le avec <code>ollama pull qwen3:1.7b</code>.</div>
+        <div id="local-model-help" class="endpoint-warning">Par défaut : <code>qwen3:1.7b</code>. Si nécessaire, installe-le avec <code>ollama pull qwen3:1.7b</code>.</div>
+        <div id="api-privacy" class="api-privacy hidden">
+          Les messages et les captures d'écran approuvées seront envoyés à l'API choisie. Vérifie ses conditions et sa politique de confidentialité. La clé saisie est conservée uniquement en mémoire jusqu'à la fermeture de l'application.
+          <label class="consent-label"><input id="api-consent" type="checkbox"> Je comprends et j'accepte l'envoi au fournisseur API sélectionné.</label>
+        </div>
         <div id="settings-error" class="settings-error hidden"></div>
         <div class="dialog-actions"><button id="settings-cancel" type="button" class="button secondary">Annuler</button><button type="submit" class="button primary">Enregistrer</button></div>
       </form>

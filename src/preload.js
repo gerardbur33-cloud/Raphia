@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld("raphia", {
     const allowed = new Set([
       "agent:message",
       "chat:message",
+      "chat:reset",
       "agent:status",
       "agent:approval",
       "computer:access",

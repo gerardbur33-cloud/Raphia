@@ -1,10 +1,8 @@
-const { libnut } = require("@nut-tree-fork/libnut/dist/import_libnut");
-
 const SYSTEM_PROMPT = `Tu es OpenRaphia, un assistant de bureau francophone, précis et utile.
 Tu peux observer l'écran et proposer des actions simples quand l'accès ordinateur est activé.
 IMPORTANT : ne prétends jamais avoir effectué une action avant son approbation explicite et son exécution.
 Une seule action est présentée à l'utilisateur à la fois; explique brièvement l'objectif de chaque action.
-Les captures d'écran sont transmises au serveur IA local configuré par l'utilisateur.
+Les captures d'écran approuvées sont transmises uniquement au fournisseur IA configuré par l'utilisateur.
 Avant un clic, observe l'écran dans la demande en cours; après chaque action qui peut modifier l'écran, observe-le à nouveau.
 N'essaie jamais de contourner les permissions de l'application ou du système.`;
 
@@ -155,6 +153,12 @@ class AgentSession {
     await this.requestNext();
   }
 
+  resetConversation() {
+    this.messages = [this.messages[0]];
+    this.actionsThisTurn = 0;
+    this.lastScreenSize = null;
+  }
+
   async requestNext() {
     const settings = this.getSettings();
     const endpoint = `${settings.endpoint.replace(/\/+$/, "")}/chat/completions`;
@@ -169,7 +173,10 @@ class AgentSession {
       response = await fetch(endpoint, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          ...(settings.provider === "api" && settings.apiKey
+            ? { Authorization: `Bearer ${settings.apiKey}` }
+            : {})
         },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(60000)
@@ -180,7 +187,8 @@ class AgentSession {
       const detail = error.name === "TimeoutError"
         ? "La génération a dépassé le délai de 60 secondes."
         : error.message;
-      throw new Error(`Impossible de joindre le serveur IA local : ${detail}. Vérifie qu'Ollama est lancé.`);
+      const provider = settings.provider === "api" ? "l'API configurée" : "Ollama local";
+      throw new Error(`Impossible de joindre ${provider} : ${detail}. Vérifie l'adresse et ta connexion.`);
     }
     if (!response.ok) {
       this.busy = false;
@@ -192,7 +200,7 @@ class AgentSession {
       } catch {
         // The HTTP status remains useful even when an error body is not JSON.
       }
-      throw new Error(`Le serveur IA local a répondu avec le statut ${response.status}.${detail}`);
+      throw new Error(`Le fournisseur IA a répondu avec le statut ${response.status}.${detail}`);
     }
     let result;
     try {
@@ -200,7 +208,7 @@ class AgentSession {
     } catch {
       this.busy = false;
       this.emit("agent:status", "idle");
-      throw new Error("Le serveur IA local a renvoyé une réponse JSON invalide.");
+      throw new Error("Le fournisseur IA a renvoyé une réponse JSON invalide.");
     }
     const assistant = result?.choices?.[0]?.message;
     if (!assistant) {
@@ -367,6 +375,7 @@ class AgentSession {
         throw new Error("Les coordonnées de clic sont hors de la capture ou invalides.");
       }
       const displaySize = require("electron").screen.getPrimaryDisplay().size;
+      const { libnut } = require("@nut-tree-fork/libnut/dist/import_libnut");
       const scaledX = Math.round(x * displaySize.width / captureSize.width);
       const scaledY = Math.round(y * displaySize.height / captureSize.height);
       libnut.moveMouse(scaledX, scaledY);
@@ -376,6 +385,7 @@ class AgentSession {
     }
     if (name === "type_text") {
       if (typeof args.text !== "string" || args.text.length > 500) throw new Error("Le texte est invalide ou trop long.");
+      const { libnut } = require("@nut-tree-fork/libnut/dist/import_libnut");
       libnut.typeString(args.text);
       this.lastScreenSize = null;
       return { content: "Texte saisi." };
@@ -383,6 +393,7 @@ class AgentSession {
     if (name === "press_key") {
       const key = KEY_NAMES[args.key];
       if (!key) throw new Error("Cette touche n'est pas autorisée.");
+      const { libnut } = require("@nut-tree-fork/libnut/dist/import_libnut");
       libnut.keyTap(key);
       this.lastScreenSize = null;
       return { content: `Touche ${args.key} envoyée.` };

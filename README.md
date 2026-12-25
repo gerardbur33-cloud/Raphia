@@ -1,10 +1,10 @@
 # OpenRaphia
 
-Assistant de bureau Electron multiplateforme, avec une interface sombre et futuriste, un widget flottant inspiré de l'orbe fourni et un chat accessible depuis ce widget. Le modèle d'IA tourne localement avec Ollama.
+Assistant de bureau Electron multiplateforme, avec une interface sombre et futuriste, un widget flottant inspiré de l'orbe fourni et un chat accessible depuis ce widget. Choisis Ollama local ou un endpoint d'API compatible OpenAI.
 
 ## Lancer l'application
 
-Prérequis : Node.js 22.12 ou plus récent, npm et [Ollama](https://ollama.com/download) installé et lancé.
+Prérequis : Node.js 22.12 ou plus récent et npm. Ollama est nécessaire uniquement pour le mode local.
 
 ```sh
 ollama pull qwen3:1.7b
@@ -12,11 +12,17 @@ npm install
 npm start
 ```
 
-Ollama écoute par défaut sur `http://127.0.0.1:11434`. Configure l'adresse et le nom du modèle dans les paramètres. Aucun compte, clé API ou service d'inférence cloud n'est utilisé. L'application refuse les adresses de modèle qui ne pointent pas vers l'ordinateur local.
+Ollama écoute par défaut sur `http://127.0.0.1:11434`. Configure le fournisseur et le modèle dans les paramètres. Le mode local reste sélectionné par défaut et n'accepte que des adresses loopback.
+
+### Utiliser une API
+
+Dans les paramètres, sélectionne **API compatible OpenAI**, indique l'URL de base du fournisseur (par exemple `https://api.openai.com/v1`) et le nom du modèle pris en charge par ce service. Les endpoints distants doivent utiliser HTTPS; les endpoints locaux peuvent utiliser HTTP. Saisis la clé si le fournisseur l'exige. Elle est conservée uniquement en mémoire pendant l'exécution et devra être ressaisie après avoir quitté l'application; elle n'est jamais écrite dans les paramètres sur disque.
+
+Avant d'enregistrer le mode API, confirme l'avertissement de confidentialité : les messages et les captures d'écran explicitement approuvées seront envoyés au fournisseur sélectionné et soumis à ses conditions. Le mode API n'est pas privé/local comme Ollama. Aucune télémétrie supplémentaire n'est ajoutée.
 
 ## Contrôle de l'ordinateur
 
-Active « Accès ordinateur » dans le panneau latéral. L'agent peut alors demander une capture de l'écran principal et proposer un clic, la saisie de texte ou une touche de navigation autorisée. Chaque action nécessite une approbation distincte. Refuser une action interrompt la séquence. Les captures approuvées sont transmises au modèle Ollama local.
+Active « Accès ordinateur » dans le panneau latéral. L'agent peut alors demander une capture de l'écran principal et proposer un clic, la saisie de texte ou une touche de navigation autorisée. Chaque action nécessite une approbation distincte. Refuser une action interrompt la séquence. Les captures approuvées sont envoyées au fournisseur configuré (Ollama local ou API); en mode API, l'avertissement et le consentement s'appliquent également aux captures.
 
 Le système d'exploitation peut demander des autorisations d'enregistrement d'écran ou d'accessibilité. OpenRaphia ne lance pas de commandes shell et ne peut pas contourner ces autorisations.
 
@@ -49,7 +55,7 @@ Après l'installation, redémarre OpenRaphia si la nouvelle voix n'apparaît pas
 
 Fermer la fenêtre ou choisir « Réduire dans le widget » laisse l'île flottante en haut au centre de l'écran. Clique sur l'orbe pour ouvrir le chat; le clic droit propose de réafficher l'application ou de quitter.
 
-L'application et l'inférence Ollama n'ont pas besoin d'un service cloud. Le premier téléchargement du modèle Ollama et, si nécessaire, du modèle vocal Chromium demande une connexion Internet; les deux modèles travaillent ensuite localement.
+En mode Ollama, l'inférence se fait sur l'appareil. Le mode API transmet les demandes au fournisseur choisi. Le premier téléchargement du modèle Ollama et, si nécessaire, du modèle vocal Chromium demande une connexion Internet; ces modèles travaillent ensuite localement.
 
 ## Vérifications
 

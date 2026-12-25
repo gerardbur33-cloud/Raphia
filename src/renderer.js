@@ -108,6 +108,10 @@ $("#model-list").addEventListener("change", (event) => {
   if (event.target.value) $("#model").value = event.target.value;
 });
 $("#model-refresh").addEventListener("click", refreshModelList);
+$("#provider").addEventListener("change", () => configureProviderFields($("#provider").value, true));
+$("#clear-api-key").addEventListener("change", (event) => {
+  $("#api-key").disabled = event.target.checked;
+});
 $("#widget-audio-toggle").addEventListener("click", () => {
   if (speechMuted && !getLocalVoice()) {
     showToast("Aucune voix française hors ligne n’est installée. Aucune voix en ligne ne sera utilisée.");
@@ -129,13 +133,25 @@ $("#computer-access").addEventListener("change", async (event) => {
 $("#settings-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   $("#settings-error").classList.add("hidden");
+  const provider = $("#provider").value;
+  if (provider === "api" && !$("#api-consent").checked) {
+    $("#settings-error").textContent = "Confirme d'abord que tu acceptes l'envoi au fournisseur API.";
+    $("#settings-error").classList.remove("hidden");
+    return;
+  }
   try {
     const result = await window.raphia.saveSettings({
+      provider,
       endpoint: $("#endpoint").value,
-      model: $("#model").value
+      model: $("#model").value,
+      apiKey: provider === "api" ? $("#api-key").value : "",
+      apiConsent: provider === "api" && $("#api-consent").checked,
+      clearApiKey: provider === "api" && $("#clear-api-key").checked
     });
     $("#settings-dialog").close();
-    showToast(`Modèle local « ${result.model} » enregistré.`);
+    $("#api-key").value = "";
+    $("#clear-api-key").checked = false;
+    showToast(`${result.provider === "api" ? "API" : "Modèle local"} « ${result.model} » enregistré.`);
     updateModelStatus();
   } catch (error) {
     $("#settings-error").textContent = error.message;
@@ -143,15 +159,45 @@ $("#settings-form").addEventListener("submit", async (event) => {
   }
 });
 
+function configureProviderFields(provider, resetDefaults = false) {
+  const isApi = provider === "api";
+  const endpoint = $("#endpoint");
+  const model = $("#model");
+  if (resetDefaults) {
+    if (isApi && endpoint.value.startsWith("http://")) {
+      endpoint.value = "https://api.openai.com/v1";
+    } else if (!isApi && endpoint.value.startsWith("https://")) {
+      endpoint.value = "http://127.0.0.1:11434/v1";
+    }
+    if (isApi && model.value === "qwen3:1.7b") model.value = "gpt-4o-mini";
+    else if (!isApi && model.value === "gpt-4o-mini") model.value = "qwen3:1.7b";
+  }
+  $("#endpoint-label").textContent = isApi ? "URL de base de l'API compatible OpenAI" : "Adresse locale d'Ollama";
+  $("#api-key-section").classList.toggle("hidden", !isApi);
+  $("#api-privacy").classList.toggle("hidden", !isApi);
+  $("#local-model-picker").classList.toggle("hidden", isApi);
+  $("#local-model-help").classList.toggle("hidden", isApi);
+  $("#model-list-status").classList.toggle("hidden", isApi);
+  $("#model-list-status").textContent = "Le modèle reste modifiable manuellement.";
+  $("#model").placeholder = isApi ? "ex. gpt-4o-mini" : "qwen3:1.7b";
+  $("#api-consent").checked = false;
+}
+
 async function openSettings() {
   try {
     const settings = await window.raphia.getSettings();
+    $("#provider").value = settings.provider || "local";
+    configureProviderFields(settings.provider || "local");
     $("#endpoint").value = settings.endpoint;
     $("#model").value = settings.model;
+    $("#api-key").value = "";
+    $("#api-key").disabled = false;
+    $("#clear-api-key").checked = false;
+    $("#clear-api-key-label").classList.toggle("hidden", !settings.apiKeyAvailable);
     $("#computer-access").checked = settings.computerAccess;
     $("#access-state").textContent = settings.computerAccess ? "Activé · approbation requise" : "Désactivé";
     $("#settings-dialog").showModal();
-    void refreshModelList();
+    if (settings.provider !== "api") void refreshModelList();
   } catch (error) {
     showToast(error.message);
   }
@@ -166,6 +212,12 @@ async function updateModelStatus() {
     const heroDot = $("#status-dot");
     dot.classList.remove("offline", "missing", "invalid");
     heroDot.classList.remove("offline", "missing", "invalid", "pending");
+    if (status.state === "api-configured") {
+      dot.classList.add("missing");
+      heroDot.classList.add("pending");
+      statusText.textContent = "API à vérifier au premier message";
+      return;
+    }
     if (status.state === "unavailable") {
       dot.classList.add("offline");
       heroDot.classList.add("offline");
@@ -483,6 +535,10 @@ window.raphia.on("chat:message", ({ role, content }) => {
     setBusy(false);
     speakLocally(content);
   }
+});
+window.raphia.on("chat:reset", () => {
+  chat.replaceChildren();
+  widgetMessages.replaceChildren();
 });
 window.raphia.on("agent:status", (status) => {
   const labels = {
