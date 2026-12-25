@@ -30,7 +30,7 @@
             <h1>Bonjour, <span>que puis-je faire ?</span></h1>
             <p>Un assistant pour réfléchir avec toi et agir sur ton ordinateur, sous ton contrôle.</p>
             <div class="orb-stage"><div class="orb"><div class="orb-gloss"></div><div class="orb-wave"></div><div class="orb-glow"></div></div></div>
-            <div class="status-line"><span id="status-dot" class="status-dot"></span><span id="status-text">Prêt à discuter</span></div>
+            <div class="status-line"><span id="status-dot" class="status-dot pending"></span><span id="status-text">Vérification d’Ollama…</span></div>
           </div>
           <div id="chat" class="chat" aria-live="polite"></div>
           <div id="approval" class="approval hidden">
@@ -55,35 +55,59 @@
             <p>Autorise l'agent à voir l'écran et proposer des clics ou du texte. Chaque action attend ton approbation.</p>
             <label class="switch"><input id="computer-access" type="checkbox"><span class="slider"></span></label>
           </div>
+          <div class="panel-label voice-label">RÉVEIL VOCAL LOCAL</div>
+          <div class="access-card voice-card">
+            <div class="access-head"><span class="access-symbol">◖</span><span id="voice-state">Désactivé</span></div>
+            <p>Dis « Raphia » pour ouvrir l’assistant. L’écoute est traitée sur cet appareil.</p>
+            <label class="switch"><input id="voice-access" type="checkbox"><span class="slider"></span></label>
+          </div>
           <div class="privacy-note"><span>◈</span><div><strong>Contrôle et confidentialité</strong><p>Les captures approuvées sont transmises uniquement à Ollama sur cet ordinateur.</p></div></div>
-          <div class="side-footer"><span class="online-dot"></span><span id="model-status">OLLAMA · VÉRIFICATION…</span></div>
+          <div class="side-footer"><div><span id="model-dot" class="online-dot"></span><span id="model-status">Vérification d’Ollama…</span></div><div id="model-next-step">Patiente un instant.</div></div>
         </aside>
       </section>
     </main>
     <section id="widget-app" class="widget-app hidden">
-      <button id="widget-orb" class="widget-orb" aria-label="Ouvrir le chat OpenRaphia">
-        <span class="widget-sphere"><span class="widget-shine"></span><span class="widget-ribbon"></span></span>
-      </button>
+      <section id="widget-island" class="widget-island" role="region" aria-label="Île dynamique Raphia">
+        <button id="widget-island-open-chat" class="island-surface" aria-label="Ouvrir le chat Raphia">
+          <span class="island-notch" aria-hidden="true"><span class="island-camera"></span></span>
+          <span class="siri-glow-layer" aria-hidden="true"></span>
+          <span class="siri-horizon-arc" aria-hidden="true"></span>
+          <span id="widget-voice-indicator" class="widget-voice-indicator" aria-live="polite">Dis « Raphia »</span>
+        </button>
+        <div class="island-controls">
+          <button id="widget-mic-toggle" class="island-control pill-left" aria-label="Activer l’écoute locale" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4m-4 0h8"/></svg>
+          </button>
+          <button id="widget-audio-toggle" class="island-control pill-right" aria-label="Activer la voix locale" aria-pressed="true">
+            <svg class="speaker-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m17 9 5 6m0-6-5 6"/></svg>
+            <svg class="speaker-active hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/></svg>
+          </button>
+        </div>
+      </section>
       <section id="widget-chat" class="widget-chat hidden">
-        <header class="widget-header"><span class="widget-title"><span class="online-dot"></span> OpenRaphia</span><button id="widget-collapse" aria-label="Réduire le widget">−</button></header>
+        <header class="widget-header"><span class="widget-title"><span class="online-dot"></span> OpenRaphia <span id="widget-voice-state">Veille</span></span><button id="widget-collapse" aria-label="Réduire le widget">−</button></header>
         <div id="widget-messages" class="widget-messages"></div>
         <div id="widget-approval" class="widget-approval hidden"><p id="widget-approval-description"></p><div><button id="widget-reject" class="button secondary">Refuser</button><button id="widget-approve" class="button primary">Autoriser</button></div></div>
         <div class="widget-input"><textarea id="widget-message" rows="1" placeholder="Parler à OpenRaphia…" maxlength="4000"></textarea><button id="widget-send" class="send-button" aria-label="Envoyer">↑</button></div>
-        <button id="widget-open-app" class="widget-open-app">Ouvrir l'application complète ↗</button>
+        <div class="widget-footer"><span id="widget-audio-status">Voix locale en sourdine</span><button id="widget-open-app" class="widget-open-app">Ouvrir l'application complète ↗</button></div>
       </section>
     </section>
     <dialog id="settings-dialog" class="settings-dialog">
       <form id="settings-form" method="dialog">
-        <div class="dialog-heading"><div><div class="eyebrow">CONFIGURATION</div><h2>Relier ton assistant IA</h2></div><button id="settings-close" type="button" class="icon-button">×</button></div>
-        <p class="settings-intro">OpenRaphia communique uniquement avec Ollama sur cet ordinateur. Les messages et les captures restent en local.</p>
+        <div class="dialog-heading">        <div><div class="eyebrow">CONFIGURATION</div><h2>Configurer le modèle local</h2></div><button id="settings-close" type="button" class="icon-button">×</button></div>
+        <p class="settings-intro">OpenRaphia communique uniquement avec Ollama sur cet ordinateur. Les messages, captures approuvées et commandes vocales restent en local.</p>
         <label for="endpoint">Adresse locale d'Ollama</label><input id="endpoint" type="url" required>
-        <label for="model">Modèle installé dans Ollama</label><input id="model" type="text" required maxlength="120">
-        <div class="endpoint-warning">Par défaut : <code>qwen3-vl:4b</code>. Installe Ollama puis lance <code>ollama pull qwen3-vl:4b</code> dans un terminal.</div>
+        <label for="model">Modèle Ollama <span>choisis-en un ou saisis son nom</span></label>
+        <div class="model-picker"><select id="model-list" aria-label="Modèles détectés"><option value="">Modèles locaux détectés…</option></select><button id="model-refresh" type="button" class="button secondary">Actualiser</button></div>
+        <input id="model" type="text" required maxlength="120" aria-label="Nom du modèle Ollama" placeholder="qwen3:1.7b">
+        <div id="model-list-status" class="model-list-status" role="status">Le modèle reste modifiable manuellement.</div>
+        <div class="endpoint-warning">Par défaut : <code>qwen3:1.7b</code>. Si nécessaire, installe-le avec <code>ollama pull qwen3:1.7b</code>.</div>
         <div id="settings-error" class="settings-error hidden"></div>
         <div class="dialog-actions"><button id="settings-cancel" type="button" class="button secondary">Annuler</button><button type="submit" class="button primary">Enregistrer</button></div>
       </form>
     </dialog>
     <div id="toast" class="toast hidden" role="status"></div>
+    <script src="./wake-word.js"></script>
     <script src="./renderer.js"></script>
   </body>
 </html>

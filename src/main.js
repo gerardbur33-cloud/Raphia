@@ -4,18 +4,27 @@ const {
   app,
   BrowserWindow,
   desktopCapturer,
+  dialog,
   ipcMain,
   Menu,
+  session,
   screen
 } = require("electron");
 const { AgentSession } = require("./agent");
 const { validateLocalEndpoint } = require("./local-endpoint");
+const { getOllamaStatus, listOllamaModels } = require("./ollama-status");
+const { getWidgetBounds } = require("./widget-layout");
 
 let mainWindow;
 let widgetWindow;
+let widgetExpanded = false;
 let computerAccess = false;
 let chatHistory = [];
-let settings = { endpoint: "http://127.0.0.1:11434/v1", model: "qwen3-vl:4b" };
+let settings = {
+  endpoint: "http://127.0.0.1:11434/v1",
+  model: "qwen3:1.7b",
+  wakeWordEnabled: false
+};
 let agent;
 
 const settingsPath = () => path.join(app.getPath("userData"), "settings.json");
@@ -25,7 +34,8 @@ function readSettings() {
     const saved = JSON.parse(fs.readFileSync(settingsPath(), "utf8"));
     settings = {
       endpoint: validateLocalEndpoint(typeof saved.endpoint === "string" ? saved.endpoint : settings.endpoint),
-      model: typeof saved.model === "string" ? saved.model : settings.model
+      model: typeof saved.model === "string" ? saved.model : settings.model,
+      wakeWordEnabled: saved.wakeWordEnabled === true
     };
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
@@ -68,11 +78,9 @@ function createMainWindow() {
 
 function showWidget() {
   if (!widgetWindow) {
+    const area = screen.getPrimaryDisplay().workArea;
     widgetWindow = new BrowserWindow({
-      width: 104,
-      height: 124,
-      x: screen.getPrimaryDisplay().workArea.x + screen.getPrimaryDisplay().workArea.width - 112,
-      y: screen.getPrimaryDisplay().workArea.y + Math.round(screen.getPrimaryDisplay().workArea.height * 0.58),
+      ...getWidgetBounds(area, widgetExpanded),
       frame: false,
       transparent: true,
       resizable: false,
@@ -89,16 +97,23 @@ function showWidget() {
       }
     });
     widgetWindow.loadFile(path.join(__dirname, "index.html"));
+    widgetWindow.webContents.on("did-finish-load", () => {
+      widgetWindow.webContents.send("widget:expanded", widgetExpanded);
+      widgetWindow.webContents.send("voice:state", settings.wakeWordEnabled);
+    });
     widgetWindow.on("closed", () => { widgetWindow = null; });
     widgetWindow.webContents.on("context-menu", (event) => {
       event.preventDefault();
       showWidgetMenu();
     });
-    widgetWindow.on("blur", () => {
-      if (widgetWindow && widgetWindow.isExpanded) collapseWidget();
-    });
   }
-  widgetWindow.showInactive();
+  widgetWindow.setAlwaysOnTop(true);
+  if (widgetExpanded) {
+    widgetWindow.show();
+    widgetWindow.focus();
+  } else {
+    widgetWindow.showInactive();
+  }
 }
 
 function showWidgetMenu() {
@@ -114,30 +129,28 @@ function showMainWindow() {
   if (!mainWindow) createMainWindow();
   mainWindow.show();
   mainWindow.focus();
-  if (widgetWindow) widgetWindow.hide();
+  if (settings.wakeWordEnabled) showWidget();
+  else if (widgetWindow) widgetWindow.hide();
 }
 
 function expandWidget() {
   if (!widgetWindow) return;
   const display = screen.getDisplayMatching(widgetWindow.getBounds());
-  const width = 360;
-  const height = 490;
   const area = display.workArea;
   widgetWindow.isExpanded = true;
-  widgetWindow.setBounds({
-    x: area.x + area.width - width - 18,
-    y: area.y + area.height - height - 24,
-    width,
-    height
-  });
+  widgetExpanded = true;
+  widgetWindow.setBounds(getWidgetBounds(area, true));
   widgetWindow.webContents.send("widget:expanded", true);
 }
 
 function collapseWidget() {
   if (!widgetWindow) return;
   widgetWindow.isExpanded = false;
-  widgetWindow.setBounds({ ...widgetWindow.getBounds(), width: 104, height: 124 });
+  widgetExpanded = false;
+  const area = screen.getDisplayMatching(widgetWindow.getBounds()).workArea;
+  widgetWindow.setBounds(getWidgetBounds(area, false));
   widgetWindow.webContents.send("widget:expanded", false);
+  widgetWindow.showInactive();
 }
 
 async function captureScreen() {
@@ -163,20 +176,14 @@ function registerIpc() {
   ipcMain.handle("settings:get", () => ({
     endpoint: settings.endpoint,
     model: settings.model,
-    computerAccess
+    computerAccess,
+    wakeWordEnabled: settings.wakeWordEnabled
   }));
   ipcMain.handle("settings:check-model", async () => {
-    const url = new URL("/api/tags", settings.endpoint);
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
-      if (!response.ok) return { serverAvailable: false, modelAvailable: false };
-      const result = await response.json();
-      const modelAvailable = Array.isArray(result.models) &&
-        result.models.some((model) => model.name === settings.model);
-      return { serverAvailable: true, modelAvailable, model: settings.model };
-    } catch {
-      return { serverAvailable: false, modelAvailable: false, model: settings.model };
-    }
+    return getOllamaStatus(settings.endpoint, settings.model);
+  });
+  ipcMain.handle("settings:list-models", (_event, endpoint) => {
+    return listOllamaModels(validateLocalEndpoint(String(endpoint || "")));
   });
   ipcMain.handle("settings:save", (_event, value) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -185,7 +192,7 @@ function registerIpc() {
     const endpoint = validateLocalEndpoint(String(value.endpoint || ""));
     const model = String(value.model || "").trim();
     if (!model || model.length > 120) throw new Error("Indique un nom de modèle valide.");
-    settings = { endpoint, model };
+    settings = { ...settings, endpoint, model };
     fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
     fs.writeFileSync(settingsPath(), JSON.stringify(settings), { mode: 0o600 });
     sendToWindows("settings:saved", { model });
@@ -197,6 +204,16 @@ function registerIpc() {
     sendToWindows("computer:access", computerAccess);
     return computerAccess;
   });
+  ipcMain.handle("voice:set-enabled", (_event, enabled) => {
+    if (typeof enabled !== "boolean") throw new Error("Le réglage vocal doit être un booléen.");
+    settings = { ...settings, wakeWordEnabled: enabled };
+    fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
+    fs.writeFileSync(settingsPath(), JSON.stringify(settings), { mode: 0o600 });
+    if (enabled) showWidget();
+    sendToWindows("voice:state", enabled);
+    return enabled;
+  });
+  ipcMain.handle("window:widget-state", () => widgetExpanded);
   ipcMain.handle("agent:send", async (_event, message) => {
     if (typeof message !== "string" || !message.trim() || message.length > 4000) {
       throw new Error("Le message doit contenir entre 1 et 4 000 caractères.");
@@ -239,6 +256,14 @@ app.whenReady().then(() => {
     app.quit();
     return;
   }
+  session.defaultSession.setPermissionCheckHandler((webContents, permission) =>
+    permission === "media" && Boolean(webContents?.getURL().startsWith("file://"))
+  );
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const localApp = Boolean(webContents?.getURL().startsWith("file://"));
+    const audioOnly = !details?.mediaTypes || details.mediaTypes.includes("audio");
+    callback(permission === "media" && localApp && audioOnly);
+  });
   agent = new AgentSession({
     getSettings: () => ({ ...settings }),
     isComputerAccessEnabled: () => computerAccess,
@@ -255,6 +280,7 @@ app.whenReady().then(() => {
   });
   registerIpc();
   createMainWindow();
+  if (settings.wakeWordEnabled) showWidget();
   app.on("activate", showMainWindow);
 });
 

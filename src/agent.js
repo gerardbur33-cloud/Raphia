@@ -177,15 +177,32 @@ class AgentSession {
     } catch (error) {
       this.busy = false;
       this.emit("agent:status", "idle");
-      throw new Error(`Impossible de joindre le serveur IA local : ${error.message}. Vérifie qu'Ollama est lancé et que le modèle est installé.`);
+      const detail = error.name === "TimeoutError"
+        ? "La génération a dépassé le délai de 60 secondes."
+        : error.message;
+      throw new Error(`Impossible de joindre le serveur IA local : ${detail}. Vérifie qu'Ollama est lancé.`);
     }
-    const result = await response.json().catch(() => ({}));
     if (!response.ok) {
       this.busy = false;
       this.emit("agent:status", "idle");
-      throw new Error(result.error?.message || `Le serveur IA local a répondu avec le statut ${response.status}.`);
+      let detail = "";
+      try {
+        const errorResult = await response.json();
+        if (typeof errorResult?.error?.message === "string") detail = ` ${errorResult.error.message}`;
+      } catch {
+        // The HTTP status remains useful even when an error body is not JSON.
+      }
+      throw new Error(`Le serveur IA local a répondu avec le statut ${response.status}.${detail}`);
     }
-    const assistant = result.choices?.[0]?.message;
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      this.busy = false;
+      this.emit("agent:status", "idle");
+      throw new Error("Le serveur IA local a renvoyé une réponse JSON invalide.");
+    }
+    const assistant = result?.choices?.[0]?.message;
     if (!assistant) {
       this.busy = false;
       this.emit("agent:status", "idle");
@@ -209,6 +226,12 @@ class AgentSession {
       return;
     }
     const answer = typeof assistant.content === "string" ? assistant.content : "";
+    if (!calls.length && !answer.trim()) {
+      this.messages.pop();
+      this.busy = false;
+      this.emit("agent:status", "idle");
+      throw new Error("Le modèle a renvoyé une réponse vide. Vérifie le modèle sélectionné et réessaie.");
+    }
     if (answer.trim()) this.emit("agent:message", { role: "assistant", content: answer });
     this.actionsThisTurn = 0;
     this.busy = false;

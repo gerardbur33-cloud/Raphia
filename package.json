@@ -6,7 +6,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js && node --check src/agent.js && node --check src/local-endpoint.js",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js && node --check src/agent.js && node --check src/local-endpoint.js && node --check src/ollama-status.js && node --check src/wake-word.js && node --check src/widget-layout.js",
     "test": "node --test"
   },
   "dependencies": {

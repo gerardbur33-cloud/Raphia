@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld("raphia", {
   isWidget: process.argv.includes("--raphia-widget"),
   getSettings: () => ipcRenderer.invoke("settings:get"),
   checkLocalModel: () => ipcRenderer.invoke("settings:check-model"),
+  listModels: (endpoint) => ipcRenderer.invoke("settings:list-models", endpoint),
   getChatHistory: () => ipcRenderer.invoke("chat:get-history"),
   saveSettings: (settings) => ipcRenderer.invoke("settings:save", settings),
   setComputerAccess: (enabled) => ipcRenderer.invoke("computer:set-access", enabled),
@@ -13,6 +14,8 @@ contextBridge.exposeInMainWorld("raphia", {
   minimizeToWidget: () => ipcRenderer.invoke("window:minimize-to-widget"),
   toggleWidget: () => ipcRenderer.invoke("window:toggle-widget"),
   openMainWindow: () => ipcRenderer.invoke("window:open-main"),
+  getWidgetState: () => ipcRenderer.invoke("window:widget-state"),
+  setVoiceEnabled: (enabled) => ipcRenderer.invoke("voice:set-enabled", enabled),
   quit: () => ipcRenderer.invoke("app:quit"),
   on: (channel, callback) => {
     const allowed = new Set([
@@ -23,6 +26,9 @@ contextBridge.exposeInMainWorld("raphia", {
       "computer:access",
       "settings:saved",
       "widget:expanded",
+      "voice:state",
+      "voice:status",
+      "voice:heard",
       "app:error",
       "screen:captured"
     ]);

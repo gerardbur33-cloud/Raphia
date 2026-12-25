@@ -148,3 +148,35 @@ test("serializes parallel actions so a new screenshot is seen before its next ac
     global.fetch = originalFetch;
   }
 });
+
+test("clears the busy state after network, HTTP, malformed JSON, and empty replies", async (t) => {
+  const originalFetch = global.fetch;
+  const cases = [
+    ["network failure", async () => { throw new TypeError("fetch failed"); }, /Impossible de joindre/],
+    ["HTTP failure", async () => ({ ok: false, status: 503, json: async () => ({}) }), /statut 503/],
+    ["invalid JSON", async () => ({ ok: true, json: async () => { throw new SyntaxError("invalid"); } }), /JSON invalide/],
+    ["empty response", async () => ({ ok: true, json: async () => ({ choices: [{ message: { role: "assistant", content: "" } }] }) }), /réponse vide/]
+  ];
+
+  try {
+    for (const [name, fetcher, expectedError] of cases) {
+      await t.test(name, async () => {
+        const emitted = [];
+        global.fetch = fetcher;
+        const agent = new AgentSession({
+          getSettings: () => ({ endpoint: "http://127.0.0.1:11434/v1", model: "qwen3:1.7b" }),
+          isComputerAccessEnabled: () => false,
+          captureScreen: async () => { throw new Error("La capture ne doit pas être appelée."); },
+          emit: (channel, payload) => emitted.push({ channel, payload })
+        });
+
+        await assert.rejects(agent.send("Bonjour"), expectedError);
+        assert.equal(agent.busy, false);
+        assert.equal(agent.messages.at(-1).role, "user");
+        assert.ok(emitted.some(({ channel, payload }) => channel === "agent:status" && payload === "idle"));
+      });
+    }
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
