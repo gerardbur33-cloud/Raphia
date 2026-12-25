@@ -22,9 +22,28 @@ Le système d'exploitation peut demander des autorisations d'enregistrement d'é
 
 ### Réveil vocal local
 
-Active « Réveil vocal local » dans le panneau latéral ou avec le bouton microphone de l'île. Après autorisation explicite du microphone, dis « Raphia », puis ta demande. La reconnaissance vocale exige la fonctionnalité de reconnaissance locale de Chromium et son modèle français hors ligne; si elle n'est pas disponible, OpenRaphia l'indique et n'utilise jamais de dictée cloud. Au premier usage, Chromium peut proposer d'installer son modèle français local. L'audio n'est pas transmis au modèle Ollama.
+Le réveil « Raphia » utilise le moteur de reconnaissance vocale locale de Chromium. Ce modèle est **distinct du modèle Ollama** : `ollama pull` ne l'installe pas et l'audio n'est pas envoyé à Ollama.
+
+1. Connecte temporairement l'ordinateur à Internet pour le premier téléchargement du modèle vocal français.
+2. Dans OpenRaphia, active **Réveil vocal local**. Autorise le microphone si le système le demande.
+3. Si Chromium propose d'installer son modèle français hors ligne, accepte et attends la fin du téléchargement. L'installation est déclenchée par l'application; il n'y a pas de commande Ollama à exécuter.
+4. Une fois l'état d'écoute affiché, dis « Raphia », puis formule ta demande. Après le téléchargement, la reconnaissance s'effectue sur l'appareil sans envoyer l'audio à un service distant.
+
+Si l'option indique que la reconnaissance locale ou le modèle français est indisponible, cette version d'Electron/Chromium ou cette plateforme ne fournit pas le moteur requis. Vérifie que l'application est à jour, que le microphone est autorisé et réessaie avec Internet disponible pour l'installation initiale. Si l'erreur persiste, cette fonctionnalité n'est pas prise en charge dans cet environnement; OpenRaphia ne bascule pas vers la reconnaissance cloud.
 
 L'activation du microphone est mémorisée : au prochain démarrage, l'île réapparaît et l'écoute locale reprend. Désactive-la avec le bouton microphone ou les paramètres pour arrêter l'écoute.
+
+### Voix des réponses (synthèse vocale)
+
+Le bouton haut-parleur de l'île active la lecture des réponses avec une voix installée sur le système. Cette voix est indépendante du modèle de reconnaissance vocale et du modèle Ollama; OpenRaphia ne télécharge pas de voix et n'utilise pas de voix distante. Les voix annoncées comme locales par le système sont les seules proposées, en privilégiant le français.
+
+Pour installer ou vérifier une voix française, utilise les paramètres vocaux du système d'exploitation :
+
+- **Windows** : Paramètres → Heure et langue → Langue et région → options de la langue française → installe les composants de synthèse vocale, s'ils sont proposés.
+- **macOS** : Réglages Système → Accessibilité → Contenu énoncé (ou Lire et énoncer) → Voix système → gère/télécharge une voix française.
+- **Linux** : installe et configure un moteur de synthèse vocale local et une voix française fournis par ta distribution; leur disponibilité varie selon l'environnement de bureau.
+
+Après l'installation, redémarre OpenRaphia si la nouvelle voix n'apparaît pas. Sans voix locale compatible, la lecture reste indisponible et aucune voix en ligne n'est utilisée.
 
 ### Île dynamique
 
